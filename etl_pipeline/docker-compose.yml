@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # --- SERVICE 1: DATABASE  ---
+  db:
+    image: postgres:15-alpine  # Uses a lightweight Linux version
+    container_name: postgres_db_container
+    restart: always
+    environment:
+      # Injecting from the .env file
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5433:5432"  # Maps Host Port (Your PC) : Container Port (Docker)
+    volumes:
+      - postgres_data:/var/lib/postgresql/data 
+    networks:
+      - etl_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- SERVICE 2: PYTHON ETL ---
+  etl:
+    build: .  # Builds the image using the Dockerfile in the current directory
+    container_name: python_etl_container
+    depends_on:
+      db:
+        condition: service_healthy # CRITICAL: Waits for DB healthcheck to pass
+    environment:
+      # Network Configuration
+      DB_HOST: db 
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Hot-reloading: Maps your local 'data' folder to the container
+      # Allows the container to read the CSV without rebuilding the image
+      - ./data:/app/data
+    networks:
+      - etl_network
+    command: python -m src.etl.main 
+
+# --- SHARED RESOURCES ---
+networks:
+  etl_network:
+    driver: bridge
+
+volumes:
+  postgres_data:

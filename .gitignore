@@ -1,0 +1,13 @@
+# --- Global ---
+__pycache__/
+*.pyc
+.DS_Store
+.env
+
+# --- Entornos Virtuales ---
+venv/
+.venv/
+env/
+
+# --- ETL Specifics ---
+etl_pipeline/postgres_data/
